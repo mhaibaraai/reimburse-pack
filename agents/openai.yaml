@@ -1,0 +1,4 @@
+interface:
+  display_name: "报销单极速打包"
+  short_description: "从本地票据目录或远程发票夹一键生成符合贴票规范的 A4 矢量报销单 PDF"
+  default_prompt: "使用 $reimburse-pack 扫描票据并生成待确认清单，核对后再合成可打印 A4 报销单 PDF。"

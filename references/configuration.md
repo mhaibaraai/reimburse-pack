@@ -4,9 +4,9 @@
 
 ## 配置文件加载优先级
 
-1. 命令行参数 `--config /path/to/config.json`
+1. 命令行参数 `--config /path/to/settings.local.json`
 2. 环境变量 `REIMBURSE_PACK_CONFIG`
-3. 技能根目录下的 `config.local.json`（已被 `.gitignore` 忽略）
+3. 技能根目录下的 `settings.local.json`（已被 `.gitignore` 忽略）
 4. 内置通用模板 `assets/config.example.json`
 
 若根目录存在 `user.local.json`（如 `{"dept": "...", "person": "..."}`），其 `dept` 和 `person` 字段会覆盖配置中的 `defaults`。
@@ -34,6 +34,8 @@
 | `base_url` | 远程接口基础地址（请替换为真实地址，占位 `.example.invalid` 会被拒绝） |
 | `base_pattern` | 可选正则，用于从粘贴的 cURL 中提取基础地址 |
 | `auth_header` | 认证请求头名称（默认 `token`） |
+| `token` | 可选，直接填写远程接口令牌；与 `token_env` 互斥，必须为不含空白的非空 ASCII 字符串 |
+| `token_env` | 可选，存放令牌的进程环境变量名（默认 `REIMBURSE_TOKEN`）；与 `token` 互斥，脚本不自动读取 `.env` |
 | `default_headers` | 默认附带的请求头（如 `Content-Type`、`Accept`、租户头等） |
 | `allowed_headers` | 从 cURL 中提取时允许透传的请求头白名单 |
 | `query_path` | 查询待报销列表的相对路径 |
@@ -45,5 +47,5 @@
 
 ## 安全注意事项
 
-- 不要将真实令牌、Cookie 或公司内部地址提交到版本库；统一写入被 `.gitignore` 忽略的 `config.local.json` 或仓库外部目录。
+- 不要将真实令牌、Cookie 或公司内部地址提交到版本库；统一写入技能目录外的个人 `settings.local.json`（仓库内 `*.local.json` 已被 `.gitignore` 忽略），并建议设置文件权限为 `600`。
 - 避免把含敏感令牌的 cURL 直接留在命令历史中，可通过 `--remote-curl @/tmp/query.curl` 从临时文件读取，用完即删。

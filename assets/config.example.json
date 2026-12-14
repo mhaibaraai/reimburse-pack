@@ -10,6 +10,7 @@
     "base_url": "https://invoice.example.invalid/api",
     "base_pattern": "https?://[^\\s'\"]+/api",
     "auth_header": "token",
+    "token_env": "REIMBURSE_TOKEN",
     "default_headers": {
       "Content-Type": "application/json",
       "Accept": "*/*"

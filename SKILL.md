@@ -16,9 +16,9 @@ description: 极速生成可打印报销单 A4 PDF：支持从本地票据文件
 2. **标准 Python 3.10+ 环境**：`python3 /path/to/reimburse-pack/scripts/reimburse.py`（Windows 用 `python`；若缺包，先确认后执行 `pip install -r requirements.txt`）
 
 配置按以下优先级自动加载，详细字段见 [配置说明](references/configuration.md)：
-`--config <文件>` → 环境变量 `REIMBURSE_PACK_CONFIG` → 技能根目录 `config.local.json` → 内置通用模板 [config.example.json](assets/config.example.json)。
+`--config <文件>` → 环境变量 `REIMBURSE_PACK_CONFIG` → 技能根目录 `settings.local.json` → 内置通用模板 [config.example.json](assets/config.example.json)。
 
-> 个人与公司专属配置（部门、报销人、科目字典、远程发票夹地址与协议）应放在 `config.local.json` 或技能目录外，已加入 `.gitignore`。不要输出或提交用户的真实令牌、凭证或个人票据。
+> 个人与公司专属配置（部门、报销人、科目字典、远程发票夹地址与令牌）应放在技能目录外的个人 `settings.local.json`（或根目录 `settings.local.json`，已加入 `.gitignore`）。脚本支持在私有配置的 `remote.token` 或 `remote.token_env` 指定的环境变量读取令牌，两者不能同时设置，不自动读取 `.env`。不要查看、输出或提交用户的真实令牌、凭证或个人票据。
 
 ## 两步标准流程
 
@@ -30,8 +30,9 @@ description: 极速生成可打印报销单 A4 PDF：支持从本地票据文件
 # A. 本地文件夹（支持 PDF / PNG / JPG / WEBP / HEIC）
 <RUN> scan "<票据文件夹>" -o "<输出目录>" [--dept "<部门>"] [--person "<报销人>"]
 
-# B. 远程发票夹（先在本地配置好 remote 协议，再传入用户提供的 cURL 或 @文件路径）
-<RUN> scan --remote-curl '<完整curl字符串>' -o "<输出目录>" [--dept "<部门>"]
+# B. 远程发票夹（从私有配置的 remote.token / token_env 读取令牌，或临时传入 cURL / @文件路径）
+<RUN> scan --remote --config /path/to/settings.local.json -o "<输出目录>" [--dept "<部门>"]
+<RUN> scan --remote-curl '<完整curl字符串>' --config /path/to/settings.local.json -o "<输出目录>" [--dept "<部门>"]
 ```
 
 **交给用户确认前的必做动作**：

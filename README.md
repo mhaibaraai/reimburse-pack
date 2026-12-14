@@ -13,7 +13,7 @@
 
 ## 安装
 
-将整个技能目录放入目标 AI 代理的技能目录，目录名保留为 `reimburse-pack`，保留 `SKILL.md`、`scripts/`、`references/` 与 `assets/`：
+将整个技能目录放入目标 AI 代理的技能目录，目录名保留为 `reimburse-pack`，保留 `SKILL.md`、`scripts/`、`references/`、`assets/` 与 `agents/`：
 
 | 代理 | 常见用户级位置 |
 | --- | --- |
@@ -26,9 +26,9 @@
 
 ## 配置
 
-将 [config.example.json](assets/config.example.json) 复制为根目录下的 `config.local.json`（已被 `.gitignore` 忽略），或放到任意私有路径并通过 `--config` / 环境变量 `REIMBURSE_PACK_CONFIG` 指定。
+将 [config.example.json](assets/config.example.json) 复制到技能目录以外的个人配置位置（如 `settings.local.json`，项目内 `*.local.json` 已被 `.gitignore` 忽略），通过 `--config <文件.json>` 或环境变量 `REIMBURSE_PACK_CONFIG` 指定。
 
-详细字段与远程协议映射说明见 [配置说明](references/configuration.md)。
+令牌可直接写入私有配置的 `remote.token`，或通过 `remote.token_env` 引用进程环境变量（默认 `REIMBURSE_TOKEN`），两者互斥；脚本不自动读取 `.env`。详细字段与远程协议映射说明见 [配置说明](references/configuration.md)。
 
 ## 使用
 
@@ -36,8 +36,11 @@
 # 1. 扫描本地票据文件夹，生成可核对的 manifest.json
 uv run scripts/reimburse.py scan ./my-tickets -o ./out/202612 --dept "研发部" --person "张三"
 
-# 或从配置好的远程发票夹拉取（传入浏览器复制的 cURL 或 @文件路径）
-uv run scripts/reimburse.py scan --remote-curl @query.curl -o ./out/202612
+# 或使用私有配置中的 remote.token / token_env 直接拉取远程发票夹
+uv run scripts/reimburse.py scan --remote --config /path/to/settings.local.json -o ./out/202612
+
+# 或临时传入浏览器复制的 cURL（推荐通过 @文件路径传入，避免令牌留进 shell 历史）
+uv run scripts/reimburse.py scan --remote-curl @query.curl --config /path/to/settings.local.json -o ./out/202612
 
 # 2. 确认并按需修改 manifest.json 后，合成可打印 A4 PDF 及预览图
 uv run scripts/reimburse.py build ./out/202612/manifest.json -o ./out/202612/报销单.pdf --preview

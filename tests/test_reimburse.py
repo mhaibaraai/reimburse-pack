@@ -23,6 +23,7 @@ from reimburse import (  # noqa: E402
     merge_date_spans,
     parse_remote_curl,
     resolve_config_path,
+    resolve_remote_token,
     scan_local_folder,
     scan_remote,
     sum_foreign_amounts,
@@ -42,7 +43,7 @@ class TestReimburseEngine(unittest.TestCase):
 
             self.assertEqual(resolve_config_path(None, root=root, environ={}), example)
 
-            local = root / "config.local.json"
+            local = root / "settings.local.json"
             local.write_text("{}", encoding="utf-8")
             self.assertEqual(resolve_config_path(None, root=root, environ={}), local)
 
@@ -59,6 +60,26 @@ class TestReimburseEngine(unittest.TestCase):
                 resolve_config_path(str(explicit), root=root, environ={"REIMBURSE_PACK_CONFIG": str(env_cfg)}),
                 explicit.resolve(),
             )
+
+    def test_resolve_remote_token_mutually_exclusive(self) -> None:
+        self.assertEqual(
+            resolve_remote_token({"token_env": "MY_TOK"}, environ={"MY_TOK": "abc123"}),
+            "abc123",
+        )
+        self.assertEqual(
+            resolve_remote_token({"token": "direct-tok"}, environ={}),
+            "direct-tok",
+        )
+        self.assertEqual(
+            resolve_remote_token({"token": "direct-tok"}, explicit_token="cli-tok", environ={}),
+            "cli-tok",
+        )
+        with self.assertRaises(ValueError):
+            resolve_remote_token({"token": "a", "token_env": "B"}, environ={"B": "b"})
+        with self.assertRaises(ValueError):
+            resolve_remote_token({"token": "bad token"}, environ={})
+        with self.assertRaises(ValueError):
+            resolve_remote_token({"token_env": "MISSING_TOK"}, environ={})
 
     def test_anti_tamper_capital_slots(self) -> None:
         self.assertEqual(

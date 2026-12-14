@@ -27,10 +27,11 @@ except ImportError:
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-LOCAL_CONFIG = ROOT / "config.local.json"
+LOCAL_CONFIG = ROOT / "settings.local.json"
 EXAMPLE_CONFIG = ROOT / "assets" / "config.example.json"
 USER_LOCAL_CONFIG = ROOT / "user.local.json"
 CONFIG_ENV_VAR = "REIMBURSE_PACK_CONFIG"
+DEFAULT_REMOTE_TOKEN_ENV = "REIMBURSE_TOKEN"
 ROLE_PRIORITY = {"invoice": 0, "itinerary": 1, "attachment": 2}
 
 sys.path.insert(0, str(HERE))
@@ -52,6 +53,7 @@ __all__ = [
     "merge_date_spans",
     "parse_remote_curl",
     "resolve_config_path",
+    "resolve_remote_token",
     "scan_local_folder",
     "scan_remote",
     "sum_foreign_amounts",
@@ -67,17 +69,42 @@ def resolve_config_path(
     root: Path = ROOT,
     environ: Mapping[str, str] | None = None,
 ) -> Path:
-    """Pick config by precedence: --config > REIMBURSE_PACK_CONFIG > config.local.json > assets/config.example.json."""
+    """Pick config by precedence: --config > REIMBURSE_PACK_CONFIG > settings.local.json > assets/config.example.json."""
     env = os.environ if environ is None else environ
     if explicit:
         return Path(explicit).expanduser().resolve()
     env_val = env.get(CONFIG_ENV_VAR, "").strip()
     if env_val:
         return Path(env_val).expanduser().resolve()
-    local_cfg = root / "config.local.json"
+    local_cfg = root / "settings.local.json"
     if local_cfg.is_file():
         return local_cfg
     return root / "assets" / "config.example.json"
+
+
+def resolve_remote_token(
+    remote_cfg: dict,
+    explicit_token: str | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> str:
+    """Resolve remote auth token from CLI arg, config token, or config token_env (mutually exclusive)."""
+    if explicit_token:
+        return explicit_token.strip()
+    has_token = "token" in remote_cfg and remote_cfg["token"] not in (None, "")
+    has_token_env = "token_env" in remote_cfg and remote_cfg["token_env"] not in (None, "")
+    if has_token and has_token_env:
+        raise ValueError("配置中的 remote.token 与 remote.token_env 不能同时设置")
+    if has_token:
+        tok = str(remote_cfg["token"]).strip()
+        if not tok or any(ch.isspace() for ch in tok) or not tok.isascii():
+            raise ValueError("remote.token 必须为不含空白的非空 ASCII 字符串")
+        return tok
+    env_name = str(remote_cfg.get("token_env") or DEFAULT_REMOTE_TOKEN_ENV).strip()
+    env = os.environ if environ is None else environ
+    tok = env.get(env_name, "").strip()
+    if not tok:
+        raise ValueError(f"缺少远程令牌：请设置环境变量 {env_name}、在私有配置填写 remote.token，或传入 --remote-curl")
+    return tok
 
 
 def load_user_defaults(cfg: dict, root: Path = ROOT) -> dict[str, str]:
@@ -259,12 +286,15 @@ def _resolve_remote_request(args: argparse.Namespace, cfg: dict) -> tuple[str, d
     else:
         base_url = str(args.remote_base or remote_cfg.get("base_url") or "").rstrip("/")
         if not base_url or ".example.invalid" in base_url:
-            raise SystemExit("缺少有效的远程服务地址：请在本地配置中填写 remote.base_url 或传入 --remote-base")
+            raise SystemExit("缺少有效的远程服务地址：请在私有配置中填写 remote.base_url 或传入 --remote-base")
         headers = {str(k): str(v) for k, v in (remote_cfg.get("default_headers") or {"Content-Type": "application/json", "Accept": "*/*"}).items()}
         auth_header = str(remote_cfg.get("auth_header") or "token")
-        headers[auth_header] = args.remote_token
+        try:
+            headers[auth_header] = resolve_remote_token(remote_cfg, args.remote_token)
+        except ValueError as e:
+            raise SystemExit(str(e))
     if ".example.invalid" in base_url:
-        raise SystemExit("当前使用的是示例占位地址，请先在 config.local.json 中配置真实远程服务地址")
+        raise SystemExit("当前使用的是示例占位地址，请先在私有配置中填写实际远程服务地址")
     return base_url, headers
 
 
@@ -275,7 +305,7 @@ def cmd_scan(args: argparse.Namespace) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     founder = ""
 
-    if args.remote_curl or args.remote_token:
+    if args.remote or args.remote_curl or args.remote_token:
         base_url, headers = _resolve_remote_request(args, cfg)
         items, founder = scan_remote(base_url, headers, out_dir, cfg)
     elif args.folder:
@@ -284,7 +314,7 @@ def cmd_scan(args: argparse.Namespace) -> None:
             sys.exit(f"不是有效文件夹: {folder}")
         items = scan_local_folder(folder, out_dir, cfg)
     else:
-        sys.exit("请提供本地票据文件夹，或传 --remote-curl / --remote-token")
+        sys.exit("请提供本地票据文件夹，或传 --remote / --remote-curl / --remote-token")
 
     manifest = {
         "dept": args.dept or defaults.get("dept", ""),
@@ -345,13 +375,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_scan = sub.add_parser("scan", help="扫描本地票据文件夹或拉取远程发票夹，生成 manifest.json")
     p_scan.add_argument("folder", nargs="?", default=None, help="本地票据目录（支持 PDF/PNG/JPG/HEIC）")
     p_scan.add_argument("-o", "--out", required=True, help="输出工作目录")
+    p_scan.add_argument("--remote", action="store_true", help="使用配置中的 remote.token 或 token_env 拉取远程发票夹")
     p_scan.add_argument("--remote-curl", default=None, help="远程发票夹查询 cURL 字符串（或 @文件路径）")
     p_scan.add_argument("--remote-token", default=None, help="远程发票夹登录令牌")
     p_scan.add_argument("--remote-base", default=None, help="自定义远程发票夹服务地址")
     p_scan.add_argument("--dept", default=None, help="报销部门")
     p_scan.add_argument("--person", default=None, help="报销人")
     p_scan.add_argument("--date", default=None, help="制单日期（默认今天）")
-    p_scan.add_argument("--config", default=None, help="配置文件路径（默认读取 config.local.json 或示例配置）")
+    p_scan.add_argument("--config", default=None, help="配置文件路径（默认读取 settings.local.json 或示例配置）")
     p_scan.set_defaults(func=cmd_scan)
 
     p_build = sub.add_parser("build", help="根据 manifest.json 原生渲染报销单封面并合成可打印 A4 PDF")
@@ -362,7 +393,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_build.add_argument("--date", default=None, help="覆盖制单日期并写回清单")
     p_build.add_argument("--font", default=None, help="可选自定义宋体 TTF/TTC 路径")
     p_build.add_argument("--preview", action="store_true", help="同时渲染每页 150dpi 预览 PNG 供视觉核验")
-    p_build.add_argument("--config", default=None, help="配置文件路径（默认读取 config.local.json 或示例配置）")
+    p_build.add_argument("--config", default=None, help="配置文件路径（默认读取 settings.local.json 或示例配置）")
     p_build.set_defaults(func=cmd_build)
     return ap
 

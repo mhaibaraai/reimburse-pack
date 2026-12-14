@@ -2,7 +2,7 @@
 out/
 preview/
 converted/
-config.local.json
+settings.local.json
 user.local.json
 *.local.json
 
