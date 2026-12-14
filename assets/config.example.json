@@ -1,0 +1,114 @@
+{
+  "display": "path",
+  "ai_category": "研发费用/AI工具",
+  "ai_summary_template": "采购 {tools} 用于日常研发与技术文档辅助，提升开发、排障与方案起草效率；使用过程中严格遵守数据安全规范，不上传敏感业务数据。",
+  "defaults": {
+    "dept": "",
+    "person": ""
+  },
+  "remote": {
+    "base_url": "https://invoice.example.invalid/api",
+    "base_pattern": "https?://[^\\s'\"]+/api",
+    "auth_header": "token",
+    "default_headers": {
+      "Content-Type": "application/json",
+      "Accept": "*/*"
+    },
+    "allowed_headers": ["token", "authorization", "cookie", "referer", "user-agent"],
+    "query_path": "/invoices/query",
+    "download_path": "/files/download?fileId={file_id}",
+    "query_payload": {
+      "status": "unused",
+      "pageSize": 100
+    },
+    "code_field": "code",
+    "success_code": 200,
+    "message_field": "msg",
+    "rows_path": "data.rows",
+    "fields": {
+      "deleted": "isDeleted",
+      "founder": "creatorName",
+      "title": "title",
+      "amount": "amount",
+      "bill_time": "billTime",
+      "seller": "seller",
+      "memo": "memo",
+      "invoice_files": "files",
+      "attachment_files": "attachments",
+      "file_id": "fileId",
+      "file_name": "fileName"
+    }
+  },
+  "categories": [
+    { "path": "差旅费/差旅补贴", "subject": "差旅费", "name": "差旅补贴" },
+    { "path": "差旅费/住宿费", "subject": "差旅费", "name": "住宿费" },
+    { "path": "差旅费/市内交通", "subject": "差旅费", "name": "市内交通" },
+    { "path": "差旅费/通行费", "subject": "差旅费", "name": "通行费" },
+    { "path": "差旅费/燃油费", "subject": "差旅费", "name": "燃油费" },
+    { "path": "差旅费/火车票", "subject": "差旅费", "name": "火车票" },
+    { "path": "差旅费/机票", "subject": "差旅费", "name": "机票" },
+    { "path": "研发费用/AI工具", "subject": "研发费用", "name": "AI工具" },
+    { "path": "研发费用/云服务与算力", "subject": "研发费用", "name": "云服务与算力" },
+    { "path": "研发费用/软件采购", "subject": "研发费用", "name": "软件采购" },
+    { "path": "办公费用/其他报销", "subject": "办公费用", "name": "其他报销" }
+  ],
+  "rules": [
+    {
+      "kind": "火车票",
+      "keywords": ["电子客票", "票价", "中国铁路", "铁路"],
+      "category": "差旅费/火车票"
+    },
+    {
+      "kind": "机票",
+      "keywords": ["航空运输电子客票", "机票", "登机牌", "客票行程单"],
+      "category": "差旅费/机票"
+    },
+    {
+      "kind": "市内交通",
+      "keywords": ["滴滴", "网约车", "出租", "客运服务"],
+      "category": "差旅费/市内交通"
+    },
+    {
+      "kind": "住宿费",
+      "keywords": ["酒店", "住宿", "宾馆", "房费"],
+      "category": "差旅费/住宿费"
+    },
+    {
+      "kind": "通行费",
+      "keywords": ["通行费", "高速公路", "ETC"],
+      "category": "差旅费/通行费"
+    },
+    {
+      "kind": "燃油费",
+      "keywords": ["加油", "汽油", "燃油", "中国石化", "中国石油"],
+      "category": "差旅费/燃油费"
+    },
+    {
+      "kind": "AI工具",
+      "keywords": ["OpenAI", "ChatGPT", "Claude", "Anthropic", "Cursor", "GitHub Copilot", "Midjourney", "深度求索", "DeepSeek", "Gemini"],
+      "category": "研发费用/AI工具"
+    },
+    {
+      "kind": "云服务与算力",
+      "keywords": ["阿里云", "腾讯云", "华为云", "AWS", "云服务器", "数据库服务"],
+      "category": "研发费用/云服务与算力"
+    },
+    {
+      "kind": "软件采购",
+      "keywords": ["软件", "License", "授权", "订阅"],
+      "category": "研发费用/软件采购"
+    }
+  ],
+  "ai_tools": [
+    { "keywords": ["claude pro"], "label": "Claude Pro/Anthropic" },
+    { "keywords": ["claude", "anthropic"], "label": "Claude/Anthropic" },
+    { "keywords": ["chatgpt plus"], "label": "ChatGPT Plus/OpenAI" },
+    { "keywords": ["chatgpt", "openai"], "label": "ChatGPT/OpenAI" },
+    { "keywords": ["cursor"], "label": "Cursor/Anysphere" },
+    { "keywords": ["github copilot", "copilot"], "label": "GitHub Copilot/GitHub" },
+    { "keywords": ["midjourney"], "label": "Midjourney/Midjourney" },
+    { "keywords": ["deepseek", "深度求索"], "label": "DeepSeek/深度求索" },
+    { "keywords": ["gemini"], "label": "Gemini/Google" }
+  ],
+  "attachment_keywords": ["行程单", "行程报销单", "账单", "水单", "订单详情"]
+}

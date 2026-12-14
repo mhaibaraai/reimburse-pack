@@ -1,0 +1,16 @@
+# Local reimbursement outputs & private configs (never commit receipts or org settings)
+out/
+preview/
+converted/
+config.local.json
+user.local.json
+*.local.json
+
+# Python & OS caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+.DS_Store
+~$*
