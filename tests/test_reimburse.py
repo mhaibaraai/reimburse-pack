@@ -9,12 +9,14 @@ import threading
 import unittest
 from pathlib import Path
 
+from unittest import mock
+
 import pymupdf
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from pdf_engine import A4_H, A4_W, CoverLine, compose_bundle_pdf, digits_of, to_capital_slots  # noqa: E402
+from pdf_engine import A4_H, A4_W, CoverLine, compose_bundle_pdf, digits_of, load_fonts, to_capital_slots  # noqa: E402
 from reimburse import (  # noqa: E402
     aggregate_manifest,
     classify_ticket,
@@ -364,6 +366,34 @@ class TestReimburseEngine(unittest.TestCase):
                 p1_text = res2[0].get_text()
                 self.assertIn("柒 佰", p1_text)
                 self.assertIn("贰 佰", p1_text)
+
+    def test_load_fonts_skips_non_cjk_system_font_and_falls_back_to_china_ss(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            latin_font = Path(tmp) / "latin_only.ttf"
+            latin_font.write_bytes(pymupdf.Font("helv").buffer)
+
+            with (
+                mock.patch("pdf_engine.platform.system", return_value="Linux"),
+                mock.patch("pdf_engine._find_linux_cjk_serif", return_value=latin_font),
+            ):
+                fonts = load_fonts()
+                self.assertIsNone(fonts.reg_buffer)
+                self.assertTrue(all(fonts.regular.has_glyph(ord(ch)) > 0 for ch in "费用报销单研发中心贰佰"))
+
+                out_pdf = Path(tmp) / "fallback.pdf"
+                compose_bundle_pdf(
+                    lines=[CoverLine("2026.10.12", "差旅费/火车票", 200.0, 1)],
+                    ticket_paths=[],
+                    out_pdf=out_pdf,
+                    dept="研发中心",
+                    person="测试员",
+                    made_date="2026年12月14日",
+                )
+                with pymupdf.open(str(out_pdf)) as doc:
+                    text = doc[0].get_text()
+                    self.assertIn("研发中心", text)
+                    self.assertIn("测试员", text)
+                    self.assertIn("贰 佰", text)
 
 
 if __name__ == "__main__":

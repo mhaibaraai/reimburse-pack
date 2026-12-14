@@ -88,6 +88,24 @@ def _find_linux_cjk_serif() -> Path | None:
     return None
 
 
+CJK_PROBE_CHARS = "费用报销单零壹贰叁肆伍陆柒捌玖拾佰仟万亿元角分"
+
+
+def _supports_cjk(font: pymupdf.Font) -> bool:
+    return all(font.has_glyph(ord(ch)) > 0 for ch in CJK_PROBE_CHARS)
+
+
+def _try_load_cjk_font(path: Path, index: int = 0) -> tuple[pymupdf.Font, bytes] | None:
+    if not path.is_file():
+        return None
+    try:
+        buf = ttc_to_ttf(path.read_bytes(), index)
+        font = pymupdf.Font(fontbuffer=buf)
+    except Exception:
+        return None
+    return (font, buf) if _supports_cjk(font) else None
+
+
 def load_fonts(custom_font: Path | None = None) -> FontPair:
     """Auto-detect system Songti/SimSun across Windows/macOS/Linux with built-in CJK fallback."""
     if custom_font and custom_font.is_file():
@@ -98,29 +116,25 @@ def load_fonts(custom_font: Path | None = None) -> FontPair:
     sys_name = platform.system()
     if sys_name == "Darwin":
         songti = Path("/System/Library/Fonts/Supplemental/Songti.ttc")
-        if songti.is_file():
-            raw = songti.read_bytes()
-            reg_buf, bold_buf = ttc_to_ttf(raw, 6), ttc_to_ttf(raw, 1)
-            return FontPair(pymupdf.Font(fontbuffer=reg_buf), pymupdf.Font(fontbuffer=bold_buf), True, reg_buf, bold_buf)
-        excel_simsun = Path("/Applications/Microsoft Excel.app/Contents/Resources/DFonts/Simsun.ttc")
-        if excel_simsun.is_file():
-            buf = ttc_to_ttf(excel_simsun.read_bytes(), 0)
-            f = pymupdf.Font(fontbuffer=buf)
-            return FontPair(f, f, False, buf, None)
+        reg = _try_load_cjk_font(songti, 6)
+        bold = _try_load_cjk_font(songti, 1)
+        if reg and bold:
+            return FontPair(reg[0], bold[0], True, reg[1], bold[1])
+        excel = _try_load_cjk_font(Path("/Applications/Microsoft Excel.app/Contents/Resources/DFonts/Simsun.ttc"))
+        if excel:
+            return FontPair(excel[0], excel[0], False, excel[1], None)
 
     if sys_name == "Windows":
         for name in ("simsun.ttc", "SIMSUN.TTC", "stsong.ttf", "STSONG.TTF"):
-            p = Path("C:/Windows/Fonts") / name
-            if p.is_file():
-                buf = ttc_to_ttf(p.read_bytes(), 0)
-                f = pymupdf.Font(fontbuffer=buf)
-                return FontPair(f, f, False, buf, None)
+            loaded = _try_load_cjk_font(Path("C:/Windows/Fonts") / name)
+            if loaded:
+                return FontPair(loaded[0], loaded[0], False, loaded[1], None)
 
     linux_font = _find_linux_cjk_serif()
     if linux_font:
-        buf = ttc_to_ttf(linux_font.read_bytes(), 0)
-        f = pymupdf.Font(fontbuffer=buf)
-        return FontPair(f, f, False, buf, None)
+        loaded = _try_load_cjk_font(linux_font)
+        if loaded:
+            return FontPair(loaded[0], loaded[0], False, loaded[1], None)
 
     builtin = pymupdf.Font("china-ss")
     return FontPair(builtin, builtin, False, None, None)
