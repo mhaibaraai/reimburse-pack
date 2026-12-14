@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import threading
@@ -154,6 +156,9 @@ class TestReimburseEngine(unittest.TestCase):
                     return
 
                 def do_POST(self) -> None:
+                    length = int(self.headers.get("Content-Length") or 0)
+                    if length:
+                        self.rfile.read(length)
                     if self.path == "/api/invoices/query" and self.headers.get("token") == "mock-tok":
                         body = json.dumps({
                             "code": 200,
@@ -180,23 +185,27 @@ class TestReimburseEngine(unittest.TestCase):
                         }).encode("utf-8")
                         self.send_response(200)
                         self.send_header("Content-Type", "application/json")
+                        self.send_header("Content-Length", str(len(body)))
                         self.end_headers()
                         self.wfile.write(body)
                     else:
                         self.send_response(401)
+                        self.send_header("Content-Length", "0")
                         self.end_headers()
 
                 def do_GET(self) -> None:
                     if self.path == "/api/files/download?fileId=f1":
                         self.send_response(200)
                         self.send_header("Content-Type", "application/pdf")
+                        self.send_header("Content-Length", str(len(pdf_bytes)))
                         self.end_headers()
                         self.wfile.write(pdf_bytes)
                     else:
                         self.send_response(404)
+                        self.send_header("Content-Length", "0")
                         self.end_headers()
 
-            server = HTTPServer(("127.0.0.1", 0), Handler)
+            server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
             port = server.server_address[1]
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
@@ -394,6 +403,18 @@ class TestReimburseEngine(unittest.TestCase):
                     self.assertIn("研发中心", text)
                     self.assertIn("测试员", text)
                     self.assertIn("贰 佰", text)
+
+    def test_cli_help_handles_non_utf8_stdout_encoding(self) -> None:
+        env = {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
+        res = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "reimburse.py"), "--help"],
+            capture_output=True,
+            env=env,
+            timeout=15,
+            check=False,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr.decode("utf-8", errors="replace"))
+        self.assertIn("reimburse.py", res.stdout.decode("utf-8", errors="replace"))
 
 
 if __name__ == "__main__":

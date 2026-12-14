@@ -16,9 +16,19 @@ import re
 import sys
 from typing import Mapping
 
+def _configure_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
 try:
     import pymupdf
 except ImportError:
+    _configure_stdio()
     sys.exit(
         "缺少唯一依赖 pymupdf。请任选一种方式运行：\n"
         "  1. uv run scripts/reimburse.py ...\n"
@@ -399,6 +409,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
+    _configure_stdio()
     args = build_parser().parse_args()
     args.func(args)
 
